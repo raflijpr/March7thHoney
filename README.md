@@ -1,6 +1,6 @@
 # March7thHoney 4.8.51 — Android Localhost Edition
 
-Standalone Android (`.apk`) port of [Mar7thDev/March7thHoney](https://github.com/Mar7thDev/March7thHoney) (`4.7` branch) designed for running a local Honkai: Star Rail 4.7.0 server directly on your phone without account registration.
+Standalone Android (`.apk`) port of [Mar7thDev/March7thHoney](https://github.com/Mar7thDev/March7thHoney) (`4.8.51` branch) designed for running a local Honkai: Star Rail 4.8.51 server directly on your phone without account registration.
 
 > **AGPL-3.0 Notice:** This repository is a modified derivative of `Mar7thDev/March7thHoney` and remains licensed under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
@@ -24,13 +24,13 @@ Standalone Android (`.apk`) port of [Mar7thDev/March7thHoney](https://github.com
    - Place `Resource.bin` into your device's `Downloads` / app external files folder for automatic detection; or
    - Tap **Import File** to select `Resource.bin` manually.
 3. Tap **Start Server**.
-4. Configure your HSR `4.7.0` Android client/proxy to connect to `http://127.0.0.1:21000`.
+4. Configure your HSR `4.8.51` Android client/proxy to connect to `http://127.0.0.1:21000`.
 5. Log in with any username and password — you will enter directly as `UID 10001` (`Developer` / GM).
 
 ## Automated APK Releases (GitHub Actions)
 
 The workflow [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) automatically:
-- Verifies the solution build (`March7thHoney.sln`) and builds `March7thHoney-<version>-android-arm64.apk` on every push to `4.7`.
+- Verifies the solution build (`March7thHoney.sln`) and builds `March7thHoney-<version>-android-arm64.apk` on every push to `4.8.51`.
 - Publishes a signed GitHub Release with `March7thHoney-<version>-android-arm64.apk` attached whenever you push a `v*` tag (e.g., `v1.0.1`) or run **Actions → Android APK Release → Run workflow**, preserving annotated tag notes in the release description.
 
 Optional repository secrets for persistent custom APK signing and automated `Resource.bin` bundling:
