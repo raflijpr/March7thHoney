@@ -43,6 +43,9 @@ internal static class CustomConfigFilesRegression
             var cacheLoaded = ResourceCache.LoadCache();
             var cachedCountry = GameData.QueryProductInfoConfig.CountryCode;
             var cachedPortal = GameData.GridFightRuntimeConfig.RotationPortalId;
+            GameData.RealityShowConfig = new RealityShowConfig();
+            GameData.DiceyDungeonConfig = new DiceyDungeonConfig();
+            GameData.ActivityBangbooConfig = new ActivityBangbooConfig();
 
             var loadedFromResources = await GameDataStartup.LoadAsync();
             check("game data boot without raw resources reads the cache", cacheLoaded && !loadedFromResources);
@@ -52,6 +55,9 @@ internal static class CustomConfigFilesRegression
                 cachedPortal != 987654 && GameData.GridFightRuntimeConfig.RotationPortalId == 987654 &&
                 ReferenceEquals(GameData.GridFightBasicOrbRewardsConfig.RuntimeConfig, GameData.GridFightRuntimeConfig) &&
                 ReferenceEquals(GameData.GridFightBasicOrbRewardsConfig.RewardRules, GameData.GridFightRewardRulesConfig));
+            check("cache boot installs RealityShow.json, DiceyDungeon.json and ActivityBangboo.json",
+                GameData.RealityShowConfig.Challenges.Count > 0 && GameData.DiceyDungeonConfig.Levels.Count > 0 &&
+                GameData.ActivityBangbooConfig.Holes.Count > 0);
             check("cache boot installs Banners.json and VideoKeysConfig.json",
                 GameData.BannersConfig.Banners.Count > 0 && GameData.VideoKeysConfig.TotalCount > 0);
 
@@ -61,9 +67,11 @@ internal static class CustomConfigFilesRegression
             var videoKeys = new VideoKeysConfig();
             GameData.BannersConfig = banners;
             GameData.VideoKeysConfig = videoKeys;
+            GameData.ActivityBangbooConfig = new ActivityBangbooConfig();
             CustomConfigFiles.Load(CustomConfigPass.AfterResourceLoad);
-            check("raw-resource boot leaves the files LoadGameData read",
-                ReferenceEquals(GameData.BannersConfig, banners) && ReferenceEquals(GameData.VideoKeysConfig, videoKeys));
+            check("raw-resource boot reads ActivityBangboo.json after the load and leaves the files LoadGameData read",
+                ReferenceEquals(GameData.BannersConfig, banners) && ReferenceEquals(GameData.VideoKeysConfig, videoKeys) &&
+                GameData.ActivityBangbooConfig.Holes.Count > 0);
 
             CustomConfigFiles.Reload(ReloadableCustomConfig.VideoKeys);
             check("reloading the video keys reads VideoKeysConfig.json", GameData.VideoKeysConfig.TotalCount > 0);

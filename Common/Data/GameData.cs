@@ -26,10 +26,50 @@ public static partial class GameData
 
     #endregion
 
+    #region ActivityBangboo
+
+    /// <summary>
+    ///     Planarcadia Reverie (ActivityBangboo) tables from Config/Custom/ActivityBangboo.json. Read on every boot
+    ///     like the other operator files and kept out of Resource.bin.
+    /// </summary>
+    public static ActivityBangbooConfig ActivityBangbooConfig { get; set; } = new();
+
+    #endregion
+
     #region VideoKeys
 
     public static VideoKeysConfig VideoKeysConfig { get; set; } = new();
     public static QueryProductInfoConfig QueryProductInfoConfig { get; set; } = new();
+
+    /// <summary>
+    ///     Containment Starts With a Roll (DiceyDungeon) tables from Config/Custom/DiceyDungeon.json. Read on every boot
+    ///     like the other operator files and kept out of Resource.bin.
+    /// </summary>
+    public static DiceyDungeonConfig DiceyDungeonConfig { get; set; } = new();
+
+    /// <summary>
+    ///     Interastral Peace Gala: Road to Fame (RealityShow) challenges from Config/Custom/RealityShow.json. Read on
+    ///     every boot like the other operator files and kept out of Resource.bin.
+    /// </summary>
+    public static RealityShowConfig RealityShowConfig { get; set; } = new();
+
+    /// <summary>Cosmos in a Box (StarRoads) star maps from Config/Custom/StarRoads.json, kept out of Resource.bin.</summary>
+    public static StarRoadsConfig StarRoadsConfig { get; set; } = new();
+
+    /// <summary>Flying saucer and Raiden tables from Config/Custom/FlyingSaucer.json, kept out of Resource.bin.</summary>
+    public static FlyingSaucerConfig FlyingSaucerConfig { get; set; } = new();
+
+    /// <summary>Ember Hunt (ChallengeChief) bosses from Config/Custom/ChallengeChief.json, kept out of Resource.bin.</summary>
+    public static ChallengeChiefConfig ChallengeChiefConfig { get; set; } = new();
+
+    /// <summary>Our Wondrous Journey (ChallengeHoriz) tables from Config/Custom/ChallengeHoriz.json, kept out of Resource.bin.</summary>
+    public static ChallengeHorizConfig ChallengeHorizConfig { get; set; } = new();
+
+    /// <summary>Version reward terms from Config/Custom/ActivityVersionReward.json, kept out of Resource.bin.</summary>
+    public static ActivityVersionRewardConfig ActivityVersionRewardConfig { get; set; } = new();
+
+    /// <summary>Scratch card terms from Config/Custom/ActivityBenefitV3.json, kept out of Resource.bin.</summary>
+    public static ActivityBenefitV3Config ActivityBenefitV3Config { get; set; } = new();
 
     #endregion
 
@@ -388,6 +428,10 @@ public static partial class GameData
     public static Dictionary<int, ItemUseBuffDataExcel> ItemUseBuffDataData { get; private set; } = [];
     public static Dictionary<int, ItemUseDataExcel> ItemUseDataData { get; private set; } = [];
     public static Dictionary<int, EquipmentConfigExcel> EquipmentConfigData { get; private set; } = [];
+    public static Dictionary<int, BattlePassConfigExcel> BattlePassConfigData { get; } = [];
+    public static Dictionary<int, BattlePassLevelExcel> BattlePassLevelData { get; } = [];
+    public static Dictionary<int, BattlePassWeekConfigExcel> BattlePassWeekConfigData { get; } = [];
+    public static AvatarEnergyConfig AvatarEnergy { get; set; } = new();
     public static HashSet<int> BattlePassRewardItemIds { get; } = [];
     public static Dictionary<int, EquipmentExpTypeExcel> EquipmentExpTypeData { get; } = [];
     public static Dictionary<int, EquipmentExpItemConfigExcel> EquipmentExpItemConfigData { get; private set; } = [];

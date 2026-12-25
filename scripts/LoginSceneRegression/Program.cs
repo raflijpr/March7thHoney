@@ -34,6 +34,9 @@ using March7thHoney.Enums.Server;
 using March7thHoney.GameServer.Game.Player;
 using March7thHoney.GameServer.Game.DailyActive;
 using March7thHoney.GameServer.Game.Mission;
+using March7thHoney.Database.DiceyDungeon;
+using March7thHoney.GameServer.Server.Packet.Recv.DiceyDungeon;
+using March7thHoney.GameServer.Game.Activity.DiceyDungeon;
 using March7thHoney.GameServer.Game.ChessRogue;
 using March7thHoney.GameServer.Game.Friend;
 using March7thHoney.GameServer.Game.Rogue;
@@ -355,26 +358,28 @@ try
         videoRsp.VideoKeyInfoList.Select(x => x.Id).SequenceEqual(GameData.VideoKeysConfig.VideoKeyInfoData.Select(x => (uint)x.Id)) &&
         videoRsp.ActivityVideoKeyInfoList.Select(x => x.Id).SequenceEqual(GameData.VideoKeysConfig.ActivityVideoKeyData.Select(x => (uint)x.Id)));
     var openingVideoFields = UIntFields(videoRsp.VideoKeyInfoList.Single(x => x.Id == 8).ToByteArray());
-    Check("opening video 8 carries the captured decryption key at the active 4.7 wire tag",
-        openingVideoFields.GetValueOrDefault(10) == 70220919 &&
-        !openingVideoFields.ContainsKey(7) && !openingVideoFields.ContainsKey(9));
+    // VideoKeyInfo on the 5.0 wire: HHCAKADKHAN (video_key) 9, IBDIMHPOPOJ 7, BOGECOHIINH 3 (4.8 had them on 10, 9 and 12).
+    Check("opening video 8 carries the captured decryption key at the active wire tag",
+        openingVideoFields.GetValueOrDefault(9) == 70220919 &&
+        !openingVideoFields.ContainsKey(3) && !openingVideoFields.ContainsKey(7));
     var modernVideoFields = UIntFields(videoRsp.VideoKeyInfoList.Single(x => x.Id == 5600).ToByteArray());
     Check("modern story video preserves all three captured uint64 fields without swapping or truncation",
-        modernVideoFields.GetValueOrDefault(10) == 455385195335115081UL &&
-        modernVideoFields.GetValueOrDefault(9) == 453193354110313382UL &&
-        modernVideoFields.GetValueOrDefault(7) == 10148726845613043778UL);
+        modernVideoFields.GetValueOrDefault(9) == 455385195335115081UL &&
+        modernVideoFields.GetValueOrDefault(7) == 453193354110313382UL &&
+        modernVideoFields.GetValueOrDefault(3) == 10148726845613043778UL);
     var activityVideoFields = UIntFields(videoRsp.ActivityVideoKeyInfoList.Single(x => x.Id == 1806).ToByteArray());
     Check("activity video carries its captured key and third field independently of story videos",
-        activityVideoFields.GetValueOrDefault(10) == 452999623148752523UL &&
-        activityVideoFields.GetValueOrDefault(7) == 12506515817811705491UL);
+        activityVideoFields.GetValueOrDefault(9) == 452999623148752523UL &&
+        activityVideoFields.GetValueOrDefault(3) == 12506515817811705491UL);
 }
 finally
 {
     GameData.VideoKeysConfig = cachedVideoKeys;
 }
 var successFields = UIntFields(new SceneMapInfo { FloorId = 10202001 }.ToByteArray());
-var sceneMapFloorTag = applies45ProdCompatibility ? 14 : 11;
-var sceneMapRetcodeTag = applies45ProdCompatibility ? 6 : 3;
+// SceneMapInfo on the 5.0 wire: floor_id 15, retcode 8 (4.8 had 14 and 3; 4.5 PROD uses 14 and 6).
+var sceneMapFloorTag = applies45ProdCompatibility ? 14 : 15;
+var sceneMapRetcodeTag = applies45ProdCompatibility ? 6 : 8;
 Check("active SceneMapInfo writes floor_id to its verified wire field",
     successFields.GetValueOrDefault(sceneMapFloorTag) == 10202001 && !successFields.ContainsKey(sceneMapRetcodeTag));
 var errorFields = UIntFields(new SceneMapInfo { FloorId = 10202001, Retcode = 2 }.ToByteArray());
@@ -385,7 +390,7 @@ Check("active SceneMapInfo writes an independent retcode field",
 var boundaryPacket = new PacketSyncServerSceneChangeNotify();
 Check("active scene boundary uses the generated cmdid and an empty protobuf payload",
     boundaryPacket.CmdId == CmdIds.SyncServerSceneChangeNotify && boundaryPacket.Data.Length == 0 &&
-    (applies45ProdCompatibility || CmdIds.SyncServerSceneChangeNotify == 1433));
+    (applies45ProdCompatibility || CmdIds.SyncServerSceneChangeNotify == 1461));
 
 var player = new PlayerInstance(60001);
 await player.InitializeAsync();
@@ -398,6 +403,18 @@ var rogueStart = await roguePlayer.RogueManager!.StartRogue(193, 4, rogueAvatarI
 Check("new Rogue area starts and enters its generated first room",
     rogueStart == Retcode.RetSucc && roguePlayer.RogueManager.RogueInstance?.MapId == 904 &&
     roguePlayer.SceneInstance?.EntryId != 0);
+
+// A rejected start must keep the current run even with only Resource.bin and no raw unlock tables.
+var priorRun = roguePlayer.RogueManager.RogueInstance;
+var priorBlob = roguePlayer.RogueManager.RogueData.RunBlob;
+roguePlayer.MissionManager?.Data.EnableMissionOverride = true;
+var lockedArea = roguePlayer.RogueManager.BuildRogueGameInfo().LFLCDNGALME.ACLKMFCDMED.OJGOAOPLMLB
+    .FirstOrDefault(row => row.AreaStatus == RogueAreaStatus.Lock);
+var rejectedStart = await roguePlayer.RogueManager.StartRogue((int)(lockedArea?.AreaId ?? 0), 4, rogueAvatarIds, false);
+Check("a locked or unknown Rogue world leaves the active run and its save intact",
+    rejectedStart == Retcode.RetRogueAreaInvalid && priorRun != null && priorBlob != null &&
+    ReferenceEquals(priorRun, roguePlayer.RogueManager.RogueInstance) && priorBlob == roguePlayer.RogueManager.RogueData.RunBlob);
+roguePlayer.MissionManager?.Data.EnableMissionOverride = null;
 
 var rogueRoomScene = roguePlayer.SceneInstance!;
 var rogueRoomExcel = roguePlayer.RogueManager.GetActiveRoomExcel(rogueRoomScene.EntryId)!;
@@ -1420,6 +1437,27 @@ Check("TutorialFinish recursion takes strictness from the target tutorial's own 
     !TutorialClosesWith(99000001, 1000511, MissionPhaseEnum.Accept) && TutorialClosesWith(99000003, 1000511, MissionPhaseEnum.Accept));
 foreach (var id in new[] { 99000001, 99000002, 99000003, 99000004 }) GameData.TutorialDataData.Remove(id);
 
+var floorPlayer = new PlayerInstance(60089);
+await floorPlayer.InitializeAsync();
+var floorTarget = new ProbeConnection { Player = floorPlayer };
+var floorSender = new ProbeSender();
+var floorCommand = new CommandMission();
+var reaccept = new CommandArg("reaccept 1000300", floorSender, floorTarget);
+Check("mission floor test starts on another floor", (await floorPlayer.TryEnterScene(100000301, 0, false)).Success &&
+    floorPlayer.Data.FloorId == 10000003);
+await floorCommand.ReAcceptMission(reaccept);
+Check("disabled missions prevent reaccept from moving the player", floorPlayer.Data.FloorId == 10000003 &&
+    floorSender.Messages.SequenceEqual([I18NManager.Translate("Game.Command.Mission.MissionDisabled")]));
+floorPlayer.MissionManager?.Data.EnableMissionOverride = true;
+floorSender.Messages.Clear();
+await floorCommand.ReAcceptMission(reaccept);
+Check("reaccept moves to the mission floor and reports it", floorPlayer.Data.FloorId == 10001001 &&
+    floorSender.Messages.LastOrDefault() == I18NManager.Translate("Game.Command.Mission.MovedToFloor", "10001001"));
+floorSender.Messages.Clear();
+await floorCommand.ReAcceptMission(reaccept);
+Check("reaccept on the right floor sends no second move", floorPlayer.Data.FloorId == 10001001 &&
+    floorSender.Messages.SequenceEqual([I18NManager.Translate("Game.Command.Mission.MissionReAccepted", "1000300")]));
+
 // BeginParam is a second gate after TakeParam: 1010502 is taken after 1010403 but begins at Trailblaze Level 13.
 var gatedPlayer = new PlayerInstance(60007);
 await gatedPlayer.InitializeAsync();
@@ -1556,14 +1594,16 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
     ServerUtils.InitializeHandlers();
     await MainFixRegression.Run(scratch, serverPeer, Check, SentFrames);
     await SharedConfigRegression.Run(Check);
+    await ActivityBangbooRegression.Run(repository, scratch, serverPeer, Check, SentFrames);
+    await RealityShowRegression.Run(repository, scratch, serverPeer, Check, SentFrames);
     // 4.7 activity data queries sent at login (obfuscated names, so the generic empty reply skips them): both
     // must be answered or the client keeps its loading spinner up.
-    var activityQueryReplies = (await SentFrames(() => new March7thHoney.GameServer.Server.Packet.Recv.Activity
-            .HandlerCKMHMAJPJEP().OnHandle(rogueConnection, [], [])))
+    var activityQueryReplies = (await SentFrames(() => new March7thHoney.GameServer.Server.Packet.Recv.RealityShow
+            .HandlerRealityShowGetDataCsReq().OnHandle(rogueConnection, [], [])))
         .Concat(await SentFrames(() => new March7thHoney.GameServer.Server.Packet.Recv.Activity
             .HandlerMGCJKEEOPEC().OnHandle(rogueConnection, [], [])))
         .ToList();
-    Check("4.7 login activity queries 10795/10215 are answered with 10788/10208 retcode 0",
+    Check("login activity queries CKMHMAJPJEP/MGCJKEEOPEC are answered with PAMDEKPLLEL/LPLCFFGANFC retcode 0",
         activityQueryReplies.Any(frame => frame.Id == CmdIds.PAMDEKPLLEL && PAMDEKPLLEL.Parser.ParseFrom(frame.Body).Retcode == 0) &&
         activityQueryReplies.Any(frame => frame.Id == CmdIds.LPLCFFGANFC && LPLCFFGANFC.Parser.ParseFrom(frame.Body).Retcode == 0));
     // Voracity Invasion: the activity tab builds its world activity from 10668; without it the client loads a nil prefab.
@@ -1572,7 +1612,7 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
         .Concat(await SentFrames(() => new March7thHoney.GameServer.Server.Packet.Recv.Activity.VoracityInvasion
             .HandlerGetActivityVoracityInvasionDataCsReq().OnHandle(rogueConnection, [], [])))
         .ToList();
-    Check("Voracity Invasion queries 10275/10675 are answered with 10268/10668 and a current update time",
+    Check("Voracity Invasion queries are answered with their responses and a current update time",
         voracityReplies.Any(frame => frame.Id == CmdIds.GetVoracityInvasionDataScRsp &&
                                      GetVoracityInvasionDataScRsp.Parser.ParseFrom(frame.Body).Retcode == 0) &&
         voracityReplies.Any(frame => frame.Id == CmdIds.GetActivityVoracityInvasionDataScRsp &&
@@ -1580,8 +1620,9 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
                                      Math.Abs(progress.LBEGAHHDKBE - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 60));
     // Player return (循行归程) is not implemented server-side; its modules must stay off the schedule, otherwise the
     // client falls back to the 3.6 return page whose bundle the 4.7 client no longer ships (black screen).
-    // 1001901 = PlayerReturnPanel, 1018301/1018401 = PlayerReturnConfig 29/30 (ExcelOutput/PlayerReturnConfig.json).
-    int[] playerReturnModules = [1001901, 1018301, 1018401];
+    // 1001901 = PlayerReturnPanel, 1018301/1018401/1018501 = PlayerReturnConfig 29/30/31
+    // (ExcelOutput/PlayerReturnConfig.json).
+    int[] playerReturnModules = [1001901, 1018301, 1018401, 1018501];
     using var scheduleJson = System.Text.Json.JsonDocument.Parse(
         File.ReadAllText(Path.Combine(repository, "Config/Custom/ActivityConfig.json")));
     var scheduledModules = scheduleJson.RootElement.GetProperty("scheduleData").EnumerateArray()
@@ -1932,11 +1973,12 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
     }
 
     // Official 4.6 seq 36813/36822/36827 pair quick-up request EKLIDIDKFHC with PMEMIDKDAFG.
-    // 4.7 keeps those identities, but moves commands 376/357 to 355/341 and reshuffles field numbers.
+    // Later versions keep those identities but move the commands (4.7: 355/341, 4.8: 332/395, 5.0: 399/373) and reshuffle
+    // the field numbers.
     Check("quick avatar-up binds the active version's request and response commands and scalar fields",
-        CmdIds.KELLLHMHFHL == 355 && CmdIds.MILFFHPMLMN == 341 &&
-        EKLIDIDKFHC.IGOOJKMPMDCFieldNumber == 7 && EKLIDIDKFHC.KLMIBJIKIBBFieldNumber == 3 &&
-        EKLIDIDKFHC.BaseAvatarIdFieldNumber == 11 && PMEMIDKDAFG.ReturnItemListFieldNumber == 6 && PMEMIDKDAFG.RetcodeFieldNumber == 10);
+        CmdIds.KELLLHMHFHL == 399 && CmdIds.MILFFHPMLMN == 373 &&
+        EKLIDIDKFHC.IGOOJKMPMDCFieldNumber == 3 && EKLIDIDKFHC.KLMIBJIKIBBFieldNumber == 13 &&
+        EKLIDIDKFHC.BaseAvatarIdFieldNumber == 15 && PMEMIDKDAFG.ReturnItemListFieldNumber == 12 && PMEMIDKDAFG.RetcodeFieldNumber == 14);
     March7thHoney.GameServer.Server.Packet.HandlerManager.Init();
     var quickHandler = March7thHoney.GameServer.Server.Packet.HandlerManager.GetHandler(CmdIds.KELLLHMHFHL);
     Check("quick-up request dispatches through the generated opcode registry",
@@ -2077,10 +2119,10 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
         quickEquipmentHandler != null);
     if (quickEquipmentHandler != null)
     {
-        Check("equipment quick-up binds 4.7 commands and fields from the stable EOBJKAMNNPI identity",
-            CmdIds.EquipmentQuickUpCsReq == 513 && CmdIds.EquipmentQuickUpScRsp == 517 &&
-            EquipmentQuickUpCsReq.IGOOJKMPMDCFieldNumber == 10 && EquipmentQuickUpCsReq.KLMIBJIKIBBFieldNumber == 1 &&
-            EquipmentQuickUpCsReq.BOBOKJBAMNBFieldNumber == 6 && EquipmentQuickUpCsReq.IDGEEENIMMKFieldNumber == 8);
+        Check("equipment quick-up binds the active commands and fields from the stable EOBJKAMNNPI identity",
+            CmdIds.EquipmentQuickUpCsReq == 578 && CmdIds.EquipmentQuickUpScRsp == 544 &&
+            EquipmentQuickUpCsReq.IGOOJKMPMDCFieldNumber == 13 && EquipmentQuickUpCsReq.KLMIBJIKIBBFieldNumber == 3 &&
+            EquipmentQuickUpCsReq.BOBOKJBAMNBFieldNumber == 4 && EquipmentQuickUpCsReq.IDGEEENIMMKFieldNumber == 2);
         var equipmentPlayer = new PlayerInstance(60019);
         await equipmentPlayer.InitializeAsync();
         var equipmentInventory = equipmentPlayer.InventoryManager!;
@@ -3359,22 +3401,22 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
         startId > 0 && startResponses.Length == 1 && startResponses[0].TrackMissionId == (uint)startId &&
         commandTrackPlayer.MissionManager.Data.TrackingMainMissionId == startId);
 
-    // Classic Simulated Universe command pairs (the CmdID comments in Proto/StarRail.proto): enhance 1823/1828, pick 1848/1875.
+    // Classic Simulated Universe command pairs (the CmdID comments in Proto/StarRail.proto): enhance 1819/1875, pick 1804/1888.
     int OpcodeOf(Type handler) => handler.GetCustomAttribute<Opcode>()!.CmdId;
     Check("classic Simulated Universe enhance and pick handlers listen on the 18xx command ids",
-        OpcodeOf(typeof(HandlerEnhanceRogueBuffCsReq)) == 1823 && CmdIds.RogueEnhanceRogueBuffScRsp == 1828 &&
-        OpcodeOf(typeof(HandlerPickRogueAvatarCsReq)) == 1848 && CmdIds.PickRogueAvatarScRsp == 1875);
+        OpcodeOf(typeof(HandlerEnhanceRogueBuffCsReq)) == 1806 && CmdIds.RogueEnhanceRogueBuffScRsp == 1857 &&
+        OpcodeOf(typeof(HandlerPickRogueAvatarCsReq)) == 1875 && CmdIds.PickRogueAvatarScRsp == 1900);
     var enhanceFrames = await SentFrames(() => new HandlerEnhanceRogueBuffCsReq().OnHandle(rogueConnection, [], []));
-    Check("classic Simulated Universe enhance answers on 1828", enhanceFrames.Select(frame => frame.Id)
+    Check("classic Simulated Universe enhance answers on 1875", enhanceFrames.Select(frame => frame.Id)
         .SequenceEqual(new[] { (ushort)CmdIds.RogueEnhanceRogueBuffScRsp }));
     var pickAvatarRequest = new PickRogueAvatarCsReq { PropEntityId = 4194339, DFPPCAJDBFK = { 4000005 }, NOEPBNMJFGL = { 1001 } };
     var pickAvatarFrames = await SentFrames(() => new HandlerPickRogueAvatarCsReq()
         .OnHandle(rogueConnection, [], pickAvatarRequest.ToByteArray()));
     var pickAvatarRsp = pickAvatarFrames.Where(frame => frame.Id == CmdIds.PickRogueAvatarScRsp)
         .Select(frame => PickRogueAvatarScRsp.Parser.ParseFrom(frame.Body)).SingleOrDefault();
-    Check("PickRogueAvatar echoes special ids (req #1) in rsp #15 and base ids (req #7) in rsp #7",
-        PickRogueAvatarCsReq.DFPPCAJDBFKFieldNumber == 1 && PickRogueAvatarCsReq.NOEPBNMJFGLFieldNumber == 7 &&
-        PickRogueAvatarScRsp.BFEDFBEKOBIFieldNumber == 15 && PickRogueAvatarScRsp.NOEPBNMJFGLFieldNumber == 7 &&
+    Check("PickRogueAvatar echoes special ids (req #9) in rsp #14 and base ids (req #14) in rsp #12",
+        PickRogueAvatarCsReq.DFPPCAJDBFKFieldNumber == 4 && PickRogueAvatarCsReq.NOEPBNMJFGLFieldNumber == 2 &&
+        PickRogueAvatarScRsp.BFEDFBEKOBIFieldNumber == 2 && PickRogueAvatarScRsp.NOEPBNMJFGLFieldNumber == 6 &&
         pickAvatarRsp is { Retcode: 0 } && pickAvatarRsp.BFEDFBEKOBI.SequenceEqual(new uint[] { 4000005 }) &&
         pickAvatarRsp.NOEPBNMJFGL.SequenceEqual(new uint[] { 1001 }));
     roguePlayer.Connection = null;
@@ -3389,21 +3431,21 @@ File.Copy(Path.Combine(repository, "Config/Custom/ActivityConfig.json"), Path.Co
 var schedule = ResourceManager.LoadCustomFile<ActivityConfig>("Activity", "ActivityConfig");
 // The Role Trial modules of the captured 4.6 official schedule (ActivityModuleDemo -> AvatarDemoConfig TrialActivity).
 // Modules the 4.7 client moved to another activity (2000603 -> 20016, 2002303 -> 20024, 2002502 -> 20027) keep
-// being scheduled under that activity.
+// being scheduled under that activity. The OSBETAWin4.8.51 tables have no panel for the trials after 20064.
 int[] trialModules = [2000603, 2001101, 2001102, 2001103, 2001104, 2001105, 2001106, 2001107, 2001108, 2001109,
-    2002303, 2002502, 2006301, 2006302, 2008201, 2008401, 2008601, 2008701, 2009301];
+    2002303, 2002502];
 Check("activity schedule lists every Role Trial module", schedule != null &&
-    trialModules.All(id => schedule.ScheduleData.Any(row => row.ActivityId == id && row.PanelId is 20011 or 20016 or 20024 or 20027 or 20064 or 20087 or 20091 or 20092 or 20093)));
+    trialModules.All(id => schedule.ScheduleData.Any(row => row.ActivityId == id && row.PanelId is 20011 or 20016 or 20024 or 20027)));
 
 // Banners.json is parsed row by row and a bad row is only skipped with a warning, so check that every pool survives
-// loading and only references avatars and light cones present in the resource cache. The OSBETAWin4.7.51 client only
-// knows the pools in its GachaBasicInfo (1001, 4001, 2001/2002, 3001/3002): GachaModule._CmdGetGachaInfoScRsp looks
-// every gacha_id up there and throws on the first unknown one, which dropped the whole list, so only the standard
-// pool is configured.
+// loading and only references avatars and light cones present in the resource cache.
+// GachaModule._CmdGetGachaInfoScRsp looks every gacha_id up in the client's GachaBasicInfo and throws on the first
+// unknown one, which drops the whole list, so the ids have to come from that table. The OSBETAWin4.8.51 table has
+// only 1001, 4001, 2001/2002 and 3001/3002, so only the standard pool is configured.
 File.Copy(Path.Combine(repository, "Config/Custom/Banners.json"), Path.Combine(scratch, "Custom/Banners.json"));
 var banners = ResourceManager.LoadBanners();
 int[] bannerIds = [1001];
-Check("banner config loads only pools the 4.7.51 client knows, with known rate-up items",
+Check("banner config loads only pools the 4.8.51 client knows, with known rate-up items",
     banners.Banners.Select(b => b.GachaId).Order().SequenceEqual(bannerIds) &&
     banners.Banners.All(b => b.RateUpItems5.Concat(b.RateUpItems4).Concat(b.PrizeItems)
         .All(id => GameData.AvatarConfigData.ContainsKey(id) || GameData.EquipmentConfigData.ContainsKey(id))));
@@ -3692,7 +3734,7 @@ Check("reset raid info notify keeps an empty item_list",
     RaidInfoNotify.Parser.ParseFrom(new March7thHoney.GameServer.Server.Packet.Send.Raid.PacketRaidInfoNotify().Data).ItemList != null);
 
 // CommonRogueQuery: the query type is the oneof arm's field number in the active protocol (4.6 moved the
-// function-unlock arm BBEKBJPHEJK from 15 to 1, 4.7 to 10 and dropped ABPOOCOOKCF), so the unlock set must follow
+// function-unlock arm BBEKBJPHEJK from 15 to 1, 4.7 to 10, 4.8 back to 15, and dropped ABPOOCOOKCF), so the unlock set must follow
 // the arm, not a literal.
 var commonQuery = RogueManager.BuildCommonQueryEntries([
     (uint)CCKJAEDDDCL.BBEKBJPHEJKFieldNumber, (uint)CCKJAEDDDCL.MECOEFEJANEFieldNumber,
@@ -4148,6 +4190,387 @@ using (var cardClientPeer = new KcpConversation(endpoint, cardInbound, options))
 }
 config.ServerOption.EnableMonthCard = savedMonthCard;
 config.ServerOption.EnableFakeRecharge = savedFakeRecharge;
+
+// ---- Containment Starts With a Roll (DiceyDungeon, 4.8 command group LDJDDDDPLLH 10643-10659) ----
+File.Copy(Path.Combine(repository, "Config/Custom/DiceyDungeon.json"), Path.Combine(scratch, "Custom/DiceyDungeon.json"));
+GameData.DiceyDungeonConfig = ResourceManager.LoadCustomFile<DiceyDungeonConfig>("DiceyDungeon", "DiceyDungeon")!;
+var dice = GameData.DiceyDungeonConfig;
+Check("DiceyDungeon config has five levels whose nodes chain from one first node to the last",
+    dice.Levels.Count == 5 && dice.Nodes.Count == 29 && dice.Avatars.Count == 4
+    && dice.Levels.All(level =>
+    {
+        var chain = new List<int>();
+        for (var n = dice.GetFirstNode(level.Id); n != null; n = dice.GetNextNode(n.Id)) chain.Add(n.Id);
+        return chain.Count == dice.Nodes.Count(n => n.LevelId == level.Id) && chain.Count > 0;
+    })
+    && dice.GetLevel(5) is { IsChallenge: true, ChallengeAvatarIds.Count: 4 } && dice.GetMonster(501)?.Hp > 0
+    && dice.Avatars.All(a => a.InitialHp > 0 && a.StoryInitialSkillIds.Count > 0));
+Check("DiceyDungeon is scheduled on panel 50140 and every request has a handler",
+    schedule!.ScheduleData.Any(row => row.ActivityId == 5014001 && row.PanelId == 50140)
+    && new[] { CmdIds.DLDDOMMLPBK, CmdIds.NOJMGKOMJHP, CmdIds.PIEGCFMAEOO, CmdIds.KPNDLNCAECC, CmdIds.IMPHFFIJDKP,
+        CmdIds.MDOHKDNNDPI }.All(id => HandlerManager.GetHandler(id) != null)
+    && MissionManager.FinishTypeHandlers.ContainsKey(MissionFinishTypeEnum.DiceyDungeonNodeFinish)
+    && MissionManager.FinishTypeHandlers.ContainsKey(MissionFinishTypeEnum.DiceyDungeonLevelFinish));
+
+var dicePlayer = new PlayerInstance(60040);
+await dicePlayer.InitializeAsync();
+
+// The activity's standing entrance NPC (ACTIVITY_ENTRANCE icon 2589) sits in floor 20581001 group 159, a
+// client group owned by the hidden main mission 8048209. The panel's "go" button looks that icon up in the
+// floor's map data and silently does nothing when the group is missing, so the map has to list the group
+// once its owner reads as finished - which is every mission while missions are disabled.
+if (GameData.FloorInfoData.TryGetValue("P20581_F20581001", out var diceFloor)
+    && diceFloor.Groups.TryGetValue(159, out var diceEntranceGroup)
+    && GameData.ContentPackageConfigData.TryGetValue(150137, out var dicePackage))
+{
+    HashSet<uint> DiceMapGroups() => GetSceneMapInfoScRsp.Parser.ParseFrom(new PacketGetSceneMapInfoScRsp(
+            new GetSceneMapInfoCsReq { SceneIdentifiers = { new SceneIdentifier { FloorId = 20581001 } } },
+            dicePlayer).Data).SceneMapInfo.Single().MazeGroupList.Select(group => group.GroupId).ToHashSet();
+
+    Check("DiceyDungeon's standing entrance group is the after-guide entrance's start group, owned by its hub mission",
+        diceEntranceGroup.OwnerMainMissionID == 8048209 && GameData.MapEntranceData[2058105].StartGroupID == 159
+        && dicePackage.TryGetStandingEntrance(out var diceHubFloor, out var diceHubGroup, out var diceHubMission)
+        && diceHubFloor == 20581001 && diceHubGroup == 159 && diceHubMission == 8048209
+        && GameData.MainMissionData[8048209].MissionInfo.StartSubMissionList.SequenceEqual([804820901])
+        && GameData.MainMissionData[8048209].MissionInfo.FinishSubMissionList.SequenceEqual([804820902]));
+
+    // A cache boot reloads Config/Custom/ActivityConfig.json over the snapshot stored in Resource.bin; the
+    // regression loads the cache only, so apply the same schedule here.
+    var cachedSchedule = GameData.ActivityConfig;
+    GameData.ActivityConfig = schedule!;
+    var missionsOffGroups = DiceMapGroups();
+    Check("with missions disabled the map lists the DiceyDungeon entrance group but not the guide's mission group",
+        !dicePlayer.MissionEnabled && missionsOffGroups.Contains(159) && !missionsOffGroups.Contains(157));
+
+    // The client copies the scene's finished / unfinished main mission lists into MainMissionData.IsFinish,
+    // which the panel's guide condition (FinishMainMission:8048208) reads. Once GetMissionStatusScRsp has
+    // called the guide finished, the scene info must not call it unfinished again, or the button falls back
+    // to the guide goto and does nothing. The hub mission 8048209 is never asked about and stays open.
+    var diceSceneBefore = dicePlayer.MissionManager!.BuildSceneMissionInfo(diceFloor, 20581001);
+    var diceStatus = GetMissionStatusScRsp.Parser.ParseFrom(new March7thHoney.GameServer.Server.Packet.Send.Mission.PacketGetMissionStatusScRsp(
+        new GetMissionStatusCsReq
+        {
+            MainMissionIdList = { 8048208, 8048209 }, SubMissionIdList = { 804820801, 804820901, 804820902 }
+        }, dicePlayer).Data);
+    var diceSceneAfter = dicePlayer.MissionManager.BuildSceneMissionInfo(diceFloor, 20581001);
+    Check("scene mission info keeps the DiceyDungeon guide finished once GetMissionStatus reported it, and keeps the hub mission open",
+        diceSceneBefore.UnfinishedMainMissionIdList.Contains(8048209u)
+        && diceStatus.FinishedMainMissionIdList.Contains(8048208u)
+        && diceSceneAfter.FinishedMainMissionIdList.Contains(8048208u)
+        && !diceSceneAfter.UnfinishedMainMissionIdList.Contains(8048208u)
+        && diceSceneAfter.UnfinishedMainMissionIdList.Contains(8048209u)
+        && !diceSceneAfter.FinishedMainMissionIdList.Contains(8048209u));
+    // The client activates a mission-owned group from a doing sub-mission whose config lists the group. In the
+    // hub mission that is the last step, 804820902 (GroupIDList [159] in the client's MissionInfo partial);
+    // 804820901 before it only waits for the guide. Wherever the client learns mission state, the last step
+    // has to read as doing, the first as finished, and the hub itself must never be reported finished.
+    Check("the DiceyDungeon hub mission stays open with its last step doing in scene info and GetMissionStatus",
+        diceSceneAfter.SubMissionStatusList.Count(m => m.Id == 804820902 && m.Status == MissionStatus.MissionDoing) == 1
+        && diceSceneAfter.SubMissionStatusList.Count(m => m.Id == 804820901 && m.Status == MissionStatus.MissionFinish) == 1
+        && diceSceneBefore.SubMissionStatusList.Any(m => m.Id == 804820902 && m.Status == MissionStatus.MissionDoing)
+        && diceStatus.UnfinishedMainMissionIdList.Contains(8048209u)
+        && !diceStatus.FinishedMainMissionIdList.Contains(8048209u)
+        && diceStatus.SubMissionStatusList.Single(m => m.Id == 804820902).Status == MissionStatus.MissionDoing
+        && diceStatus.SubMissionStatusList.Single(m => m.Id == 804820901).Status == MissionStatus.MissionFinish
+        && diceStatus.SubMissionStatusList.Single(m => m.Id == 804820801).Status == MissionStatus.MissionFinish
+        && !dicePlayer.MissionManager.BuildSceneMissionInfo(null, 20572001).SubMissionStatusList.Any(m => m.Id is 804820901 or 804820902));
+
+    GameData.ActivityConfig = new ActivityConfig
+    {
+        ScheduleData = { new March7thHoney.Data.Custom.ActivityScheduleData { ActivityId = 1, EndTime = long.MaxValue } }
+    };
+    var unscheduledGroups = DiceMapGroups();
+    var unscheduledScene = dicePlayer.MissionManager.BuildSceneMissionInfo(diceFloor, 20581001);
+    GameData.ActivityConfig = schedule;
+    Check("the entrance group and its doing sub-mission are not sent while the activity is outside its schedule",
+        !unscheduledGroups.Contains(159) && !unscheduledScene.SubMissionStatusList.Any(m => m.Id is 804820901 or 804820902));
+
+    dicePlayer.MissionManager!.Data.EnableMissionOverride = true;
+    var notReachedGroups = DiceMapGroups();
+    dicePlayer.MissionManager.Data.SetMainMissionStatus(8048209, MissionPhaseEnum.Accept);
+    var runningGroups = DiceMapGroups();
+    dicePlayer.MissionManager.Data.SetMainMissionStatus(8048209, MissionPhaseEnum.Finish);
+    var closedGroups = DiceMapGroups();
+    dicePlayer.MissionManager.Data.SetMainMissionStatus(8048209, MissionPhaseEnum.None);
+    dicePlayer.MissionManager.Data.EnableMissionOverride = null;
+    GameData.ActivityConfig = cachedSchedule;
+    Check("with missions enabled the entrance group is absent before its hub mission, and listed while it runs or after it was closed",
+        !notReachedGroups.Contains(159) && runningGroups.Contains(159) && closedGroups.Contains(159));
+}
+else
+{
+    Check("resource cache carries floor 20581001 group 159 and content package 150137 (DiceyDungeon entrance)", false);
+}
+var diceOutbound = new LoopbackKcpTransport();
+var diceInbound = new LoopbackKcpTransport();
+using (var diceServerPeer = new KcpConversation(endpoint, diceOutbound, options))
+using (var diceClientPeer = new KcpConversation(endpoint, diceInbound, options))
+{
+    diceOutbound.Peer = diceClientPeer;
+    diceInbound.Peer = diceServerPeer;
+    diceOutbound.Start();
+    diceInbound.Start();
+    var diceConnection = new ProbeConnection(diceServerPeer) { Player = dicePlayer };
+    dicePlayer.Connection = diceConnection;
+    async Task<List<(ushort Id, byte[] Body)>> DiceRequest(Handler handler, IMessage req)
+    {
+        await handler.OnHandle(diceConnection, [], req.ToByteArray());
+        await dicePlayer.SendPacket(new BasePacket(ushort.MaxValue));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var buffer = new byte[March7thHoneyConnection.MaxPacketBytes];
+        var packets = new List<(ushort, byte[])>();
+        while (true)
+        {
+            var received = await diceClientPeer.ReceiveAsync(buffer, timeout.Token);
+            if (received.TransportClosed || received.BytesReceived < 16)
+                throw new InvalidDataException("KCP DiceyDungeon test did not receive a complete game packet.");
+            var id = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(4));
+            var length = (int)BinaryPrimitives.ReadUInt32BigEndian(buffer.AsSpan(8));
+            if (id == ushort.MaxValue) return packets;
+            packets.Add((id, buffer.AsSpan(12, length).ToArray()));
+        }
+    }
+    T DiceLast<T>(List<(ushort Id, byte[] Body)> packets, int cmd, MessageParser<T> parser) where T : IMessage<T> =>
+        parser.ParseFrom(packets.Last(p => p.Id == cmd).Body);
+    async Task<LCIKABPABHK> GetDice() => DiceLast(await DiceRequest(new HandlerDiceyDungeonGetDataCsReq(),
+        new DLDDOMMLPBK()), CmdIds.OBJJEHIKFJC, OBJJEHIKFJC.Parser).FJCAKOIDONG;
+    async Task<OHCCEANPCIL> Enter(uint level, uint node, uint avatar, uint[]? skills = null, uint[]? miracles = null)
+    {
+        var req = new NOJMGKOMJHP { IJAPHCOHMIN = level, CDMFHNGEFCN = node, ILHPFNCIOJN = avatar };
+        req.JHLGHLBDMLH.AddRange(skills ?? []);
+        req.KIIIDKADAIN.AddRange(miracles ?? []);
+        return DiceLast(await DiceRequest(new HandlerDiceyDungeonEnterNodeCsReq(), req), CmdIds.OHCCEANPCIL,
+            OHCCEANPCIL.Parser);
+    }
+    async Task<NMNFJDBNBPG> Finish(uint level, uint node, bool win, uint hp, uint enemyHp = 0) =>
+        DiceLast(await DiceRequest(new HandlerDiceyDungeonFinishNodeCsReq(), new PIEGCFMAEOO
+        {
+            IJAPHCOHMIN = level, CDMFHNGEFCN = node, EKFDEEHCKDH = win, GNGBGCHGJPD = hp, BOILBFJANKL = enemyHp,
+            BJKGNCLCKBG = 3, LALKFADHJJL = 30
+        }), CmdIds.NMNFJDBNBPG, NMNFJDBNBPG.Parser);
+    async Task<GOPAMMODIJI> Select(KPNDLNCAECC req) =>
+        DiceLast(await DiceRequest(new HandlerDiceyDungeonSelectRewardCsReq(), req), CmdIds.GOPAMMODIJI,
+            GOPAMMODIJI.Parser);
+    KPNDLNCAECC PickSkill(uint skill, uint replaced = 0) =>
+        new() { ALPKKNKAFBG = new KMAEFBHJFDM { GHMHMKINNEJ = skill, KFGFGMFAMDA = replaced } };
+    KPNDLNCAECC PickMiracle(uint miracle) => new() { ANBKDJKHCBI = new MMPJELLKDHH { LJCEOGPOGBE = miracle } };
+    KPNDLNCAECC GiveUp() => new() { POJDOCAKCJM = true };
+    const uint Fail = (uint)Retcode.RetFail;
+
+    var fresh = await GetDice();
+    Check("a fresh DiceyDungeon account has no run and all five levels unfinished",
+        fresh.NBNKLEBNPFA == null && fresh.IADLNIOADDN.Select(l => l.IJAPHCOHMIN).SequenceEqual(new uint[] { 1, 2, 3, 4, 5 })
+        && fresh.IADLNIOADDN.All(l => !l.HCOFMFKFMDK && l.BDCOFIOCJFO == 0));
+    Check("a locked level and a node out of order are refused",
+        (await Enter(2, 201, 3)).JKCOAIGJMMM == Fail && (await Enter(1, 102, 1)).JKCOAIGJMMM == Fail);
+
+    var entered = await Enter(1, 101, 1, [999]);
+    Check("entering the first node starts a story run with the level's avatar, HP and story skills",
+        entered is { JKCOAIGJMMM: 0, IJAPHCOHMIN: 1, CDMFHNGEFCN: 101 }
+        && entered.NBNKLEBNPFA is { IJAPHCOHMIN: 1, FHHOPLLDPAP: 101, ILHPFNCIOJN: 1, OMIIAOCIIPA: 1000, JCLIFKACIJD: 1 }
+        && entered.NBNKLEBNPFA.JHLGHLBDMLH.SequenceEqual(new uint[] { 101, 102, 103 })
+        && entered.NBNKLEBNPFA.KIIIDKADAIN.Count == 0 && entered.NBNKLEBNPFA.DPLODKBIJDI == null);
+    Check("the next node cannot be entered before the current one is won", (await Enter(1, 102, 1)).JKCOAIGJMMM == Fail);
+
+    var lost = await Finish(1, 101, false, 0);
+    var retried = await Enter(1, 101, 1);
+    Check("a story loss keeps the run on the node so it can be retried",
+        lost is { JKCOAIGJMMM: 0, EKFDEEHCKDH: false, NIMINCMIMEE: false }
+        && lost.NBNKLEBNPFA is { FHHOPLLDPAP: 101, OMIIAOCIIPA: 1000 } && lost.NBNKLEBNPFA.BAFLDOEHBJK.Count == 0
+        && retried is { JKCOAIGJMMM: 0 } && retried.NBNKLEBNPFA.JCLIFKACIJD == 2);
+
+    var won101 = await Finish(1, 101, true, 800);
+    Check("winning node 101 keeps the HP left and offers its fixed skill choice without reroll or recovery yet",
+        won101 is { JKCOAIGJMMM: 0, EKFDEEHCKDH: true, NIMINCMIMEE: false, CCBNBBGBKCE: 101 }
+        && won101.NBNKLEBNPFA is { OMIIAOCIIPA: 800 } && won101.NBNKLEBNPFA.BAFLDOEHBJK.SequenceEqual(new uint[] { 101 })
+        && won101.NBNKLEBNPFA.DPLODKBIJDI is { MNBMPEIABNJ: false, LBDOBLGKANH: 0 }
+        && won101.NBNKLEBNPFA.DPLODKBIJDI.GGBGEJIIKFN.SequenceEqual(new uint[] { 105, 108, 106 })
+        && won101.NBNKLEBNPFA.CACADJOIHHI == null);
+    var noReroll = DiceLast(await DiceRequest(new HandlerDiceyDungeonRerollRewardCsReq(),
+        new IMPHFFIJDKP { ALPKKNKAFBG = true }), CmdIds.HJLMNPJFEMI, HJLMNPJFEMI.Parser);
+    Check("a pending reward blocks the next node and cannot be rerolled before node 103 is cleared",
+        (await Enter(1, 102, 1)).JKCOAIGJMMM == Fail && noReroll.JKCOAIGJMMM == Fail
+        && (await Select(PickSkill(999))).JKCOAIGJMMM == Fail);
+    var took105 = await Select(PickSkill(105));
+    Check("taking a skill adds it to a free slot and clears the choice",
+        took105.JKCOAIGJMMM == 0 && took105.NBNKLEBNPFA.JHLGHLBDMLH.SequenceEqual(new uint[] { 101, 102, 103, 105 })
+        && took105.NBNKLEBNPFA.DPLODKBIJDI == null && (await Select(PickSkill(108))).JKCOAIGJMMM == Fail);
+
+    await Enter(1, 102, 1);
+    await Finish(1, 102, true, 700);
+    var took104 = await Select(PickSkill(104));
+    await Enter(1, 103, 1);
+    var won103 = await Finish(1, 103, true, 500);
+    Check("the elite node 103 offers its fixed skill and miracle choices with reroll and recovery unlocked",
+        took104.NBNKLEBNPFA.JHLGHLBDMLH.Count == 5
+        && won103.NBNKLEBNPFA.DPLODKBIJDI is { MNBMPEIABNJ: true, LBDOBLGKANH: 1 }
+        && won103.NBNKLEBNPFA.DPLODKBIJDI.GGBGEJIIKFN.SequenceEqual(new uint[] { 1011 })
+        && won103.NBNKLEBNPFA.CACADJOIHHI is { LBDOBLGKANH: 1 }
+        && won103.NBNKLEBNPFA.CACADJOIHHI.GGBGEJIIKFN.SequenceEqual(new uint[] { 122, 124, 125 }));
+    Check("the miracle waits for the skill, and a full skill bar needs a replacement",
+        (await Select(PickMiracle(122))).JKCOAIGJMMM == Fail && (await Select(PickSkill(1011))).JKCOAIGJMMM == Fail);
+    var replaced = await Select(PickSkill(1011, 101));
+    var rerolled = DiceLast(await DiceRequest(new HandlerDiceyDungeonRerollRewardCsReq(),
+        new IMPHFFIJDKP { ANBKDJKHCBI = true }), CmdIds.HJLMNPJFEMI, HJLMNPJFEMI.Parser);
+    Check("a replacement swaps the slot and a miracle reroll draws from the avatar's pool once",
+        replaced.NBNKLEBNPFA.JHLGHLBDMLH.SequenceEqual(new uint[] { 1011, 102, 103, 105, 104 })
+        && rerolled is { JKCOAIGJMMM: 0, CACADJOIHHI.LBDOBLGKANH: 0 } && rerolled.CACADJOIHHI.GGBGEJIIKFN.Count > 0
+        && rerolled.CACADJOIHHI.GGBGEJIIKFN.All(id => id is 121 or 123)
+        && DiceLast(await DiceRequest(new HandlerDiceyDungeonRerollRewardCsReq(), new IMPHFFIJDKP { ANBKDJKHCBI = true }),
+            CmdIds.HJLMNPJFEMI, HJLMNPJFEMI.Parser).JKCOAIGJMMM == Fail);
+    var gaveUp = await Select(GiveUp());
+    Check("giving the miracle up recovers 100 HP", gaveUp.NBNKLEBNPFA is { OMIIAOCIIPA: 600, CACADJOIHHI: null }
+        && gaveUp.NBNKLEBNPFA.KIIIDKADAIN.Count == 0);
+
+    foreach (var node in new uint[] { 104, 105, 106 })
+    {
+        await Enter(1, node, 1);
+        var won = await Finish(1, node, true, 600);
+        if (won.NBNKLEBNPFA?.DPLODKBIJDI is { } skillChoice) await Select(GiveUp());
+        if (node == 105) Check("the elite node 105 draws three miracles from avatar 1's pool",
+            won.NBNKLEBNPFA.CACADJOIHHI?.GGBGEJIIKFN is { Count: 3 } drawn && drawn.All(id => id is >= 121 and <= 125));
+        var current = (await GetDice()).NBNKLEBNPFA;
+        if (current?.CACADJOIHHI is { } miracleChoice) await Select(PickMiracle(miracleChoice.GGBGEJIIKFN[0]));
+    }
+
+    await Enter(1, 107, 1);
+    var cleared = await Finish(1, 107, true, 600);
+    var afterLevel = await GetDice();
+    Check("winning the boss node settles level 1 and clears the run",
+        cleared is { JKCOAIGJMMM: 0, NIMINCMIMEE: true, CCBNBBGBKCE: 107, NBNKLEBNPFA: null }
+        && afterLevel.NBNKLEBNPFA == null && afterLevel.IADLNIOADDN.First(l => l.IJAPHCOHMIN == 1) is { HCOFMFKFMDK: true, GKALFLHFPKC: 107 });
+
+    var level2 = await Enter(2, 201, 0);
+    var restart = await Enter(1, 101, 1);
+    Check("level 2 unlocks with its own avatar, and starting another level drops the run in progress",
+        level2.NBNKLEBNPFA is { ILHPFNCIOJN: 3, IJAPHCOHMIN: 2 } && restart.NBNKLEBNPFA is { IJAPHCOHMIN: 1, FHHOPLLDPAP: 101 }
+        && restart.NBNKLEBNPFA.JCLIFKACIJD > level2.NBNKLEBNPFA.JCLIFKACIJD);
+
+    var diceData = dicePlayer.GetComponent<DiceyDungeonManager>().Data;
+    foreach (var id in new[] { 2, 3, 4 }) diceData.Levels[id] = new() { LevelId = id, IsFinished = true };
+    Check("the challenge level takes only its listed avatars and their challenge loadout",
+        (await Enter(5, 501, 9)).JKCOAIGJMMM == Fail && (await Enter(5, 501, 1, [101])).JKCOAIGJMMM == Fail
+        && (await Enter(5, 501, 1, [1011], [121, 122, 123, 124])).JKCOAIGJMMM == Fail);
+    var challenge = await Enter(5, 501, 1, [1011, 102], [121, 122]);
+    var settled = await Finish(5, 501, false, 0, 1500);
+    Check("a challenge attempt always settles and scores the share of boss HP dealt (70% -> 2 stars)",
+        challenge.NBNKLEBNPFA is { ILHPFNCIOJN: 1 } && challenge.NBNKLEBNPFA.KIIIDKADAIN.SequenceEqual(new uint[] { 121, 122 })
+        && settled is { JKCOAIGJMMM: 0, NIMINCMIMEE: true, BDCOFIOCJFO: 2, NBNKLEBNPFA: null }
+        && (await GetDice()).IADLNIOADDN.First(l => l.IJAPHCOHMIN == 5) is { HCOFMFKFMDK: true, BDCOFIOCJFO: 2 });
+    await Enter(5, 501, 3, [3011]);
+    var better = await Finish(5, 501, true, 100);
+    Check("a challenge win scores three stars and keeps the best result",
+        better.BDCOFIOCJFO == 3 && diceData.Levels[5].Star == 3 && diceData.Run.LevelId == 0);
+
+    // The 4.8 activities await their replies through the client's PendingRspEntry, which completes only on a reply
+    // whose packet head carries the request's packet id (head field 1); the live client timed out on 10646 / 10604
+    // after 300 s while the head stayed empty. Feed a raw frame through the connection's receive path.
+    diceConnection.State = SessionStateEnum.ACTIVE;
+    var processFrame = typeof(Connection).GetMethod("ProcessMessageAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    byte[] RawFrame(ushort cmd, byte[] head, byte[] body)
+    {
+        var packet = new BasePacket(cmd);
+        packet.SetData(body);
+        return packet.BuildPacket(head);
+    }
+    async Task<List<(ushort Id, byte[] Head, byte[] Body)>> RawExchange(byte[] frame)
+    {
+        await (Task)processFrame.Invoke(diceConnection, [new Memory<byte>(frame)])!;
+        await dicePlayer.SendPacket(new BasePacket(ushort.MaxValue));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var buffer = new byte[March7thHoneyConnection.MaxPacketBytes];
+        var packets = new List<(ushort, byte[], byte[])>();
+        while (true)
+        {
+            var received = await diceClientPeer.ReceiveAsync(buffer, timeout.Token);
+            var offset = 0;
+            if (received.TransportClosed ||
+                !PacketFrameReader.TryRead(buffer.AsSpan(0, received.BytesReceived), ref offset, out var sent, out _))
+                throw new InvalidDataException("KCP packet head test did not receive a complete game packet.");
+            if (sent.CmdId == ushort.MaxValue) return packets;
+            packets.Add((sent.CmdId, sent.Head, sent.Body));
+        }
+    }
+    var echoed = await RawExchange(RawFrame((ushort)CmdIds.DLDDOMMLPBK, PacketHead.Encode(300), []));
+    var unheaded = await RawExchange(RawFrame((ushort)CmdIds.DLDDOMMLPBK, [], []));
+    var echoedReply = echoed.Single(p => p.Id == CmdIds.OBJJEHIKFJC);
+    Check("a reply carries its request's packet id in the head, and a request without one gets no head",
+        PacketHead.ReadPacketId(echoedReply.Head) == 300 && OBJJEHIKFJC.Parser.ParseFrom(echoedReply.Body).FJCAKOIDONG != null
+        && unheaded.Single(p => p.Id == CmdIds.OBJJEHIKFJC).Head.Length == 0
+        && PacketHead.ReadPacketId([0x10, 0x05, 0x08, 0xAC, 0x02]) == 300 && PacketHead.ReadPacketId([0x08]) == 0
+        && PacketHead.RequestPacketId.Value == 0);
+
+    // The frame reader stops quietly at the end of a message and reports a bad magic or a length past the end.
+    var frameBytes = RawFrame(7, [1, 2], [3, 4, 5]);
+    var frameOffset = 0;
+    var readFrame = PacketFrameReader.TryRead(frameBytes, ref frameOffset, out var parsedFrame, out var frameError);
+    var endOffset = frameOffset;
+    var atEnd = !PacketFrameReader.TryRead(frameBytes, ref endOffset, out _, out var endError) && endError == null;
+    var badMagic = (byte[])frameBytes.Clone();
+    badMagic[0] ^= 0xFF;
+    var magicOffset = 0;
+    var magicRejected = !PacketFrameReader.TryRead(badMagic, ref magicOffset, out _, out var magicError) &&
+                        magicError?.Contains("expect 0x9D74C714") == true;
+    var overlong = (byte[])frameBytes.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(overlong.AsSpan(8), uint.MaxValue);
+    var overlongOffset = 0;
+    var overlongRejected = !PacketFrameReader.TryRead(overlong, ref overlongOffset, out _, out var overlongError) &&
+                           overlongError?.Contains("exceeds remaining buffer") == true;
+    Check("the packet frame reader parses a frame, stops at its tail and rejects a bad magic or length",
+        readFrame && frameError == null && parsedFrame.CmdId == 7 && parsedFrame.Head.SequenceEqual(new byte[] { 1, 2 })
+        && parsedFrame.Body.SequenceEqual(new byte[] { 3, 4, 5 }) && frameOffset == frameBytes.Length - 4
+        && atEnd && magicRejected && overlongRejected);
+
+    // A /debug packet script answers each awaited packet with the steps up to the next wait, in order.
+    PacketActionData ScriptStep(PacketActionTypeEnum action, string name, bool interrupt = false) =>
+        new() { Action = action, Param = new PacketActionParamData { PacketName = name, InterruptFormalHandler = interrupt } };
+    var script = new CustomPacketQueue();
+    script.Replace([
+        ScriptStep(PacketActionTypeEnum.WaitForPacket, "A", true), ScriptStep(PacketActionTypeEnum.SendPacket, "B"),
+        ScriptStep(PacketActionTypeEnum.SendPacket, "C"), ScriptStep(PacketActionTypeEnum.WaitForPacket, "D"),
+        ScriptStep(PacketActionTypeEnum.SendPacket, "E")
+    ]);
+    var ignoredOther = !script.TryAdvance("D", out _, out _) && !script.TryAdvance(null, out _, out _);
+    var firstStep = script.TryAdvance("A", out var firstSends, out var firstInterrupt);
+    var secondStep = script.TryAdvance("D", out var secondSends, out var secondInterrupt);
+    Check("a custom packet script answers its awaited packets in order and reports the interrupt flag",
+        ignoredOther && firstStep && firstInterrupt && firstSends.Select(s => s.Param.PacketName).SequenceEqual(["B", "C"])
+        && secondStep && !secondInterrupt && secondSends.Single().Param.PacketName == "E"
+        && !script.TryAdvance("D", out _, out _));
+
+    var ack = DiceLast(await DiceRequest(new HandlerDiceyDungeonUnknownCsReq(), new MDOHKDNNDPI()), CmdIds.LHDOHPHPABA,
+        LHDOHPHPABA.Parser);
+    Check("the unidentified empty DiceyDungeon request is acknowledged", ack.JKCOAIGJMMM == 0);
+
+    var runBytes = MemoryPackSerializer.Serialize(new DiceyDungeonRunData
+    {
+        LevelId = 1, SkillIds = [101], PendingSkill = new() { RewardIds = [105], LeftRerollTime = 1 }
+    });
+    Check("a DiceyDungeon run round-trips through MemoryPack",
+        MemoryPackSerializer.Deserialize<DiceyDungeonRunData>(runBytes) is { LevelId: 1, PendingSkill.LeftRerollTime: 1 } back
+        && back.PendingSkill.RewardIds.SequenceEqual([105]));
+
+    // Quest progress: node and level finish quests count the ids in ParamIntList. A fresh player: on a cache that
+    // types these FinishWay rows, the run above (node 104, level 1) already completed both auto-unlocked quests.
+    if (GameData.QuestDataData.TryGetValue(6051241, out var nodeQuest) && GameData.QuestDataData.TryGetValue(6051242, out var levelQuest))
+    {
+        var diceQuestPlayer = new PlayerInstance(60041);
+        await diceQuestPlayer.InitializeAsync();
+        await diceQuestPlayer.QuestManager!.AcceptQuest(6051241);
+        await diceQuestPlayer.QuestManager.AcceptQuest(6051242);
+        var nodeWay = new FinishWayExcel { ID = 6051241, FinishType = MissionFinishTypeEnum.DiceyDungeonNodeFinish, ParamIntList = [104], Progress = 1 };
+        var levelWay = new FinishWayExcel { ID = 6051242, FinishType = MissionFinishTypeEnum.DiceyDungeonLevelFinish, ParamIntList = [1], Progress = 1 };
+        var nodeHandler = MissionManager.FinishTypeHandlers[MissionFinishTypeEnum.DiceyDungeonNodeFinish];
+        var levelHandler = MissionManager.FinishTypeHandlers[MissionFinishTypeEnum.DiceyDungeonLevelFinish];
+        await nodeHandler.HandleQuestFinishType(diceQuestPlayer, nodeQuest, nodeWay, 103);
+        await levelHandler.HandleQuestFinishType(diceQuestPlayer, levelQuest, levelWay, 2);
+        var untouched = diceQuestPlayer.QuestManager.GetQuestProgress(6051241) == 0 && diceQuestPlayer.QuestManager.GetQuestProgress(6051242) == 0;
+        await nodeHandler.HandleQuestFinishType(diceQuestPlayer, nodeQuest, nodeWay, 104);
+        await levelHandler.HandleQuestFinishType(diceQuestPlayer, levelQuest, levelWay, 1);
+        Check("DiceyDungeon node / level quests count only their listed node and level",
+            untouched && diceQuestPlayer.QuestManager.GetQuestProgress(6051241) == 1 && diceQuestPlayer.QuestManager.GetQuestProgress(6051242) == 1);
+    }
+}
 
 await CustomConfigFilesRegression.Run(repository, Check);
 

@@ -1,8 +1,8 @@
 using March7thHoney.Database;
 using March7thHoney.Database.Avatar;
 using March7thHoney.Database.Generated;
-using March7thHoney.Database.Pet;
 using March7thHoney.Database.Player;
+using March7thHoney.Database.RealityShow;
 using March7thHoney.GameServer.Game.Player;
 using Microsoft.Data.Sqlite;
 
@@ -16,7 +16,7 @@ internal static class NewPlayerBatchRegression
         var connectionString = $"Data Source={databaseFile}";
         var avatarTable = EntityStores.Map[typeof(AvatarData)].Table;
         // The last row the wiring creates, so every other new row is written before the insert fails.
-        var failingTable = EntityStores.Map[typeof(PlayerPetData)].Table;
+        var failingTable = EntityStores.Map[typeof(PlayerRealityShowData)].Table;
 
         Execute(connectionString,
             $"create trigger fail_new_player before insert on \"{failingTable}\" when new.\"Uid\" = {uid} " +

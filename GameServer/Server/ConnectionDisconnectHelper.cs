@@ -14,8 +14,8 @@ public static class ConnectionDisconnectHelper
 
     // PlayerSqueezedScNotify kick types. The proto enum names are obfuscated, so the values the client expects for
     // each kick are named here.
-    private const JNFDGPDHENJ GmKickType = (JNFDGPDHENJ)5;
-    private const JNFDGPDHENJ BannedKickType = (JNFDGPDHENJ)1;
+    private const GGHJCJPPEFE GmKickType = (GGHJCJPPEFE)5;
+    private const GGHJCJPPEFE BannedKickType = (GGHJCJPPEFE)1;
 
     public static void KickByGm(Connection? connection)
     {

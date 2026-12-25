@@ -24,6 +24,8 @@
 - [玩家组件](development/player-components.zh-CN.md)
 - [任务系统](development/mission-system.zh-CN.md)
 - [枚举命名约定](development/enum-conventions.zh-CN.md)
+- 活动：[骰子收容（DiceyDungeon）](development/dicey-dungeon.zh-CN.md)、[成名之路（RealityShow）](development/reality-show.zh-CN.md)、[匣中银河（StarRoads）](development/star-roads.zh-CN.md)、
+  [邦布联动（ActivityBangboo）](development/activity-bangboo.zh-CN.md)
 
 ## 运维
 
@@ -48,4 +50,5 @@
 - [任务重接受回归](testing/reaccept-regression.zh-CN.md)
 - [任务图谱回归](testing/mission-graph-regression.zh-CN.md)
 - [任务谓词回归](testing/predicate-regression.zh-CN.md)
+- [秘技回归](testing/technique-regression.zh-CN.md)
 - [任务奖励回归](testing/reward-regression.zh-CN.md)

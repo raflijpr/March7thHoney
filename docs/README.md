@@ -26,6 +26,8 @@ The project overview is the [README](../README.md), also available in
 - [Player components](development/player-components.md)
 - [Mission system](development/mission-system.md)
 - [Enum conventions](development/enum-conventions.md)
+- Activities: [Dicey Dungeon](development/dicey-dungeon.md), [Reality Show](development/reality-show.md), [Cosmos in a Box](development/star-roads.md),
+  [Activity Bangboo](development/activity-bangboo.md)
 
 ## Operations
 
@@ -50,4 +52,5 @@ The project overview is the [README](../README.md), also available in
 - [Mission re-accept regression](testing/reaccept-regression.md)
 - [Mission graph regression](testing/mission-graph-regression.md)
 - [Mission predicate regression](testing/predicate-regression.md)
+- [Technique regression](testing/technique-regression.md)
 - [Mission reward regression](testing/reward-regression.md)

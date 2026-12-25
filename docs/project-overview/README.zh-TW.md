@@ -39,9 +39,9 @@
 </td>
 <td width="50%" valign="top">
 
-### ✅ 每次變更都有檢查
+### 📖 上手有 Wiki
 
-警告視為錯誤的建置，以及帳號、Web 服務、KCP 與原始碼產生器的回歸套件在 CI 中執行；登入、場景與各玩法另有需要真實資源的回歸套件。
+[Wiki](https://github.com/Mar7thDev/March7thHoney/wiki/Home-zh-CN) 介紹如何用 CyreneLauncher 遊玩、遊戲內指令、為其他玩家架設伺服器，以及常見問題的解決方法，提供簡體中文與英文。
 
 </td>
 </tr>
@@ -133,19 +133,29 @@ publish 輸出會帶上 `Config/` 中納入版本控制的預設設定，其中�
 
 ## 致謝
 
+<a href="https://github.com/Mar7thDev/March7thHoney/graphs/contributors"><img src="https://raw.githubusercontent.com/wiki/Mar7thDev/March7thHoney/credits.svg" alt="貢獻者" width="100%" /></a>
+
+<details>
+<summary>完整名單</summary>
+
 ### 協作者
 
 - [Oriha](https://github.com/OrihaWeave)
 - Cyrup
 - [Melioli](https://github.com/Melioli)
+- [HuaiAn815](https://github.com/HuaiAn815)
 
 ### 貢獻者
 
-- [Yuki](https://github.com/Yuki8859)
-- [Cyt](https://github.com/qinfyy)
+- [Waisama](https://github.com/Waisama)
 - [Glzd001](https://github.com/Glzd001)
+- [jiashenggu](https://github.com/jiashenggu)
+- [Cyt](https://github.com/qinfyy)
+- [elt-onl](https://github.com/elt-onl)
+- [Sukishdev](https://github.com/Sukishdev)
 - [blamefire159-debug](https://github.com/blamefire159-debug)
 - [AzureXuanVerse](https://github.com/AzureXuanVerse)
+- [Yuki](https://github.com/Yuki8859)
 - [AcheronWife](https://github.com/AcheronWife)
 - [Yuuki](https://github.com/akbaryahya)
 - [ShuaiyuMiao](https://github.com/ShuaiyuMiao)
@@ -156,7 +166,7 @@ publish 輸出會帶上 `Config/` 中納入版本控制的預設設定，其中�
 - [DanhengServer](https://github.com/OrihaWeave/DanhengServer-OpenSource)
 - [KcpSharp](https://github.com/yigolden-oss/KcpSharp)
 
-<a href="https://github.com/Mar7thDev/March7thHoney/graphs/contributors"><img src="https://contrib.rocks/image?repo=Mar7thDev/March7thHoney" alt="貢獻者" /></a>
+</details>
 
 ## Star 趨勢
 

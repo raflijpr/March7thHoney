@@ -1,3 +1,4 @@
+using March7thHoney.Util;
 using March7thHoney.Data;
 
 namespace March7thHoney.GameServer.Game.GridFight;
@@ -542,6 +543,9 @@ public sealed partial class GridFightSession
                       .OrderByDescending(entry => entry.Star)
                       .FirstOrDefault();
         if (row == null) return 0;
+        // GridFightPhanionUniqueTrait changed this row in the 4.7.55 export.
+        if (row is { Rarity: 4, Star: 3 } && ConfigManager.Config.Path.ResourceVersion == "4.7.55")
+            return ChrysosHeirRoleIds.Contains(roleId) ? 260u : 200u;
         if (!ChrysosHeirRoleIds.Contains(roleId)) return row.SavedValueAdd;
         // Phainon trait text: a converted Chrysos heir (黄金裔) gives 30% more (MazeBuff 130020201 #14 = TraitBasicInfo
         // 300202 BaseDescParamList[0] = 0.3).
@@ -580,13 +584,20 @@ public sealed partial class GridFightSession
 
     // ---------------------------------------------------------------- Member Link (梦境交织) / Counter (反击)
 
-    /// <summary>TraitMemberLink: TraitUpdate 1698 / HandlePendingAction 1765 with two member unique ids.</summary>
-    public bool SetMemberLink(IReadOnlyList<uint> uniqueIds)
+    /// <summary>
+    ///     TraitMemberLink: a TraitUpdate or HandlePendingAction request naming two members. Up to 4.8 both lists held
+    ///     unique ids. The 5.0 dump renames them, the TraitUpdate one to HLFIOPJFHDJ, which holds role ids in every
+    ///     other message (BABEOGJBCEL has it next to the unique id list), so an entry may name either.
+    /// </summary>
+    public bool SetMemberLink(IReadOnlyList<uint> members)
     {
-        if (Phase != GridFightSessionPhase.Preparing || uniqueIds.Count != 2 || uniqueIds[0] == uniqueIds[1]) return false;
+        if (Phase != GridFightSessionPhase.Preparing || members.Count != 2 || members[0] == members[1]) return false;
         var layers = ResolveTraitLayers();
         if (!layers.TryGetValue(MemberLinkTraitId, out var state) || state.Layer == 0) return false;
-        if (!uniqueIds.All(uid => state.Members.Any(role => role.UniqueId == uid))) return false;
+        var uniqueIds = members.Select(id => (state.Members.FirstOrDefault(role => role.RoleId == id) ??
+                                              state.Members.FirstOrDefault(role => role.UniqueId == id))?.UniqueId ?? 0)
+            .ToList();
+        if (uniqueIds.Contains(0) || uniqueIds[0] == uniqueIds[1]) return false;
         _memberLinkUniqueIds.Clear();
         _memberLinkUniqueIds.AddRange(uniqueIds);
         return true;

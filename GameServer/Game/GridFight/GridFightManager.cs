@@ -49,7 +49,14 @@ public sealed partial class GridFightManager : BasePlayerManager
             !GameData.GridFightDivisionInfoData.TryGetValue(divisionId, out var division) ||
             division.SeasonID != season)
             return false;
-        Session = new GridFightSession(Catalog, season, divisionId, isOverlock, _nextSessionUniqueId++);
+        lock (_startGate)
+        {
+            Session = new GridFightSession(Catalog, season, divisionId, isOverlock, _nextSessionUniqueId++)
+            {
+                InitialDifficultyOverride = _nextInitialDifficulty
+            };
+            _nextInitialDifficulty = 0;
+        }
         HasSettledSession = false;
         _lastBattleDamageStatistics = new GridFightDamageSttInfo();
         Persist();
@@ -203,8 +210,8 @@ public sealed partial class GridFightManager : BasePlayerManager
         permanentTalent.TalentIdList.Add(GameData.GridFightTalentData.Keys.Order());
         var permanentInfo = new GridFightPermanentGameInfo { Talent = permanentTalent };
         // Season entry requires FBJMBJKMAJA progress per tutorial division, not tutorial_completion alone.
-        // The 4.7 client also gates it on the last completed stage (ENECKKGPKHI, same identity as
-        // GridFightLastTutorialFinishScNotify); 4.8 dropped both.
+        // 4.8 dropped the last completed stage (ENECKKGPKHI) and GridFightLastTutorialFinishScNotify.
+        // Leave the new bool PMFHAPIFFPO unset; its meaning is unknown.
         foreach (var (divisionId, completion, tutorialTask) in Catalog.CompletedTutorialStages)
             permanentInfo.FBJMBJKMAJA[divisionId] = new GLHCHCJMFGA
             {
@@ -212,7 +219,6 @@ public sealed partial class GridFightManager : BasePlayerManager
                 GDAKCOICIDA = completion,
                 MPJPLKKJNGE = tutorialTask,
             };
-        permanentInfo.ENECKKGPKHI = Catalog.CompletedTutorialStages.Select(stage => stage.DivisionId).DefaultIfEmpty().Max();
 
         return new GridFightSystemInfo
         {
@@ -869,17 +875,6 @@ public sealed partial class GridFightManager : BasePlayerManager
         return notify;
     }
 
-    public GridFightOpenOrbResultScNotify BuildOpenOrbResult(GridFightRewardApplication application)
-    {
-        var result = new GridFightOpenOrbResultScNotify
-        {
-            UniqueId = application.SourceUniqueId,
-            DropInfo = new GridFightDropInfo(),
-        };
-        result.DropInfo.DropList.Add(application.Drops.Select(BuildDropEntry));
-        return result;
-    }
-
     public GridFightSyncUpdateResultScNotify BuildHeadPlayerEnhanceSync(
         GridFightHeadPlayerEnhanceResult enhancement)
     {
@@ -1053,7 +1048,7 @@ public sealed partial class GridFightManager : BasePlayerManager
                 _ => GridFightDropType.None,
             },
             ItemId = reward.ItemId,
-            Num = reward.Count,
+            Num = (int)reward.Count,
         };
         if (reward.RoleStar != 0)
             entry.Param = new GridFightDropParam { RoleStar = reward.RoleStar };
@@ -1789,8 +1784,8 @@ public sealed partial class GridFightManager : BasePlayerManager
         if (reported.Count > 0)
             Logger.Debug($"GridFight battle of uid {Player.Uid} reported in-battle drops: " +
                          string.Join(", ", reported.Select(drop => $"{drop.DropType}:{drop.ItemId}x{drop.Num}")));
-        var reportedOrbs = reported.Where(drop => drop.DropType == GridFightDropType.Orb)
-            .Select(drop => new GridFightRewardEntry(Enums.GridFight.GridFightBonusTypeEnum.Orb, drop.ItemId, drop.Num))
+        var reportedOrbs = reported.Where(drop => drop.DropType == GridFightDropType.Orb && drop.Num > 0)
+            .Select(drop => new GridFightRewardEntry(Enums.GridFight.GridFightBonusTypeEnum.Orb, drop.ItemId, (uint)drop.Num))
             .ToList();
         await SettleBattle(session, battle, request.EndStatus == BattleEndStatus.BattleEndWin, ReadBattleStatistics(request),
             retreated: request.EndStatus == BattleEndStatus.BattleEndQuit, reportedDrops: reportedOrbs);
@@ -2460,7 +2455,7 @@ public sealed partial class GridFightManager : BasePlayerManager
             {
                 DropType = drop.Type,
                 ItemId = drop.ItemId,
-                Num = drop.Num,
+                Num = (int)drop.Num,
                 Param = drop.Type == GridFightDropType.Role ? new GridFightDropParam { RoleStar = 1 } : null,
             });
         return result;

@@ -39,9 +39,9 @@ SQLite または MySQL、Web 管理画面、MUIP API、systemd に対応した L
 </td>
 <td width="50%" valign="top">
 
-### ✅ 変更のたびに検証
+### 📖 Wiki で始める
 
-警告をエラーとして扱うビルドと、アカウント、Web サーバー、KCP、ソースジェネレーターの回帰スイートが CI で実行されます。ログイン、シーン、各ゲームモードには実リソースを使う回帰スイートが別にあります。
+[Wiki](https://github.com/Mar7thDev/March7thHoney/wiki) では、CyreneLauncher での遊び方、ゲーム内コマンド、他のプレイヤー向けのサーバー構築、よくある問題の解決方法を英語と簡体字中国語で説明しています。
 
 </td>
 </tr>
@@ -133,19 +133,29 @@ publish の出力には、`Config/` でバージョン管理されている既�
 
 ## クレジット
 
+<a href="https://github.com/Mar7thDev/March7thHoney/graphs/contributors"><img src="https://raw.githubusercontent.com/wiki/Mar7thDev/March7thHoney/credits.svg" alt="コントリビューター" width="100%" /></a>
+
+<details>
+<summary>一覧を表示</summary>
+
 ### コラボレーター
 
 - [Oriha](https://github.com/OrihaWeave)
 - Cyrup
 - [Melioli](https://github.com/Melioli)
+- [HuaiAn815](https://github.com/HuaiAn815)
 
 ### コントリビューター
 
-- [Yuki](https://github.com/Yuki8859)
-- [Cyt](https://github.com/qinfyy)
+- [Waisama](https://github.com/Waisama)
 - [Glzd001](https://github.com/Glzd001)
+- [jiashenggu](https://github.com/jiashenggu)
+- [Cyt](https://github.com/qinfyy)
+- [elt-onl](https://github.com/elt-onl)
+- [Sukishdev](https://github.com/Sukishdev)
 - [blamefire159-debug](https://github.com/blamefire159-debug)
 - [AzureXuanVerse](https://github.com/AzureXuanVerse)
+- [Yuki](https://github.com/Yuki8859)
 - [AcheronWife](https://github.com/AcheronWife)
 - [Yuuki](https://github.com/akbaryahya)
 - [ShuaiyuMiao](https://github.com/ShuaiyuMiao)
@@ -156,7 +166,7 @@ publish の出力には、`Config/` でバージョン管理されている既�
 - [DanhengServer](https://github.com/OrihaWeave/DanhengServer-OpenSource)
 - [KcpSharp](https://github.com/yigolden-oss/KcpSharp)
 
-<a href="https://github.com/Mar7thDev/March7thHoney/graphs/contributors"><img src="https://contrib.rocks/image?repo=Mar7thDev/March7thHoney" alt="コントリビューター" /></a>
+</details>
 
 ## Star の推移
 

@@ -11,11 +11,13 @@ using March7thHoney.Database.Tutorial;
 using March7thHoney.Enums.Avatar;
 using March7thHoney.Enums.Item;
 using March7thHoney.GameServer.Game.Activity;
+using March7thHoney.GameServer.Game.Activity.ActivityBangboo;
 using March7thHoney.GameServer.Game.Activity.ExpeditionBattle;
 using March7thHoney.GameServer.Game.Activity.FinalityBattle;
 using March7thHoney.GameServer.Game.Activity.MechCraft;
 using March7thHoney.GameServer.Game.Activity.B51Racing;
 using March7thHoney.GameServer.Game.Avatar;
+using March7thHoney.GameServer.Game.BattlePass;
 using March7thHoney.GameServer.Game.Battle;
 using March7thHoney.GameServer.Game.Calyx;
 using March7thHoney.GameServer.Game.Challenge;
@@ -29,6 +31,14 @@ using March7thHoney.GameServer.Game.Lineup;
 using March7thHoney.GameServer.Game.Mail;
 using March7thHoney.GameServer.Game.Message;
 using March7thHoney.GameServer.Game.Mission;
+using March7thHoney.GameServer.Game.Activity.BenefitV3;
+using March7thHoney.GameServer.Game.Activity.ChallengeChief;
+using March7thHoney.GameServer.Game.Activity.ChallengeHoriz;
+using March7thHoney.GameServer.Game.Activity.DiceyDungeon;
+using March7thHoney.GameServer.Game.Activity.FlyingSaucer;
+using March7thHoney.GameServer.Game.Activity.RealityShow;
+using March7thHoney.GameServer.Game.Activity.StarRoads;
+using March7thHoney.GameServer.Game.Activity.VersionReward;
 using March7thHoney.GameServer.Game.Pet;
 using March7thHoney.GameServer.Game.DailyActive;
 using March7thHoney.GameServer.Game.Player.Components;
@@ -254,8 +264,18 @@ public partial class PlayerInstance(PlayerData data)
         Components.Add(new SwitchHandComponent(this));
         Components.Add(new FiveDimComponent(this));
         Components.Add(new RemoteControlComponent(this));
+        Components.Add(new ActivityBangbooManager(this));
+        Components.Add(new BattlePassManager(this));
         Components.Add(new DailyActiveManager(this));
         Components.Add(new PetManager(this));
+        Components.Add(new DiceyDungeonManager(this));
+        Components.Add(new RealityShowManager(this));
+        Components.Add(new StarRoadsManager(this));
+        Components.Add(new FlyingSaucerManager(this));
+        Components.Add(new ChallengeChiefManager(this));
+        Components.Add(new ChallengeHorizManager(this));
+        Components.Add(new VersionRewardManager(this));
+        Components.Add(new BenefitV3Manager(this));
     }
 
     // Deterministic post-load fixups + condition-gated mission/quest acceptance. Runs after WireManagers.
@@ -371,6 +391,7 @@ public partial class PlayerInstance(PlayerData data)
         ActivityManager?.RescueTrialAtLogin();
         // Roll today's daily training window (and offer today's daily missions) before the client asks for it.
         // Silent: the client pulls quest and mission data after the login response.
+        await GetComponent<BattlePassManager>().OnLogin();
         await GetComponent<DailyActiveManager>().OnLogin();
 
         // Before the runs are resurrected and the saved scene is loaded: the operator option drops both.
@@ -379,6 +400,7 @@ public partial class PlayerInstance(PlayerData data)
 
         ChallengeManager?.ResurrectInstance();
         ChallengeTierceManager?.ResurrectInstance();
+        GetComponent<ChallengeHorizManager>().ResurrectInstance();
 
         var tierceLobbyEntry = ChallengeTierceManager?.ConsumeReloginRedirect();
 
@@ -454,6 +476,7 @@ public partial class PlayerInstance(PlayerData data)
         GridFightManager?.Persist();
         // A control handover belongs to the session only; a disconnected client must not retain it on re-login.
         GetComponentOrDefault<RemoteControlComponent>()?.ClearRemoteControl();
+        DatabaseHelper.RequestSave();
     }
 
     public async ValueTask SendPacket(BasePacket packet)
